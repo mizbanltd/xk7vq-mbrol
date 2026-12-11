@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install -q lightning-sdk
@@ -25,7 +25,16 @@ jobs:
           python - <<'EOF'
           import os
           from lightning_sdk import Studio, Machine
-          s = Studio(name=os.environ["P1"], teamspace=os.environ["P2"], org=os.environ["P3"])
+          s = None
+          for kw in ({"teamspace": os.environ["P3"] + "/" + os.environ["P2"]},
+                     {"teamspace": os.environ["P2"], "org": os.environ["P3"]},
+                     {"teamspace": os.environ["P2"], "user": os.environ["P3"].removesuffix("-org")},
+                     {"teamspace": os.environ["P2"]}):
+              try:
+                  s = Studio(name=os.environ["P1"], **kw); break
+              except Exception as e:
+                  print("try failed:", type(e).__name__)
+          if s is None: raise SystemExit(1)
           st = str(s.status).lower()
           print("state:", "up" if "running" in st else "down")
           if "running" not in st and "pending" not in st and "starting" not in st:
